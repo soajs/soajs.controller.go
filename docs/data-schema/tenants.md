@@ -41,7 +41,7 @@ Tenants, their applications and keys, and their oauth settings.
 | `….config.<env>.commonFields` | object | | | Merged into every service's config. |
 | `….config.<env>.gateway.networkPackages.<network>.<product>` | object | | `default`, `users.<package>` | Package override for a network. |
 | `….config.<env>.gateway.validateTokenAccount.email`, `phone` | boolean | | | Refuses a token whose email or phone no longer matches the user (146). |
-| `….config.<env>.gateway.throttling.<service>` | object | | as in custom_registry `traffic.throttling` | Tenant-level strategy. Wins over the custom registry. |
+| `….config.<env>.gateway.throttling.<service>` | object or array | | as in custom_registry `traffic.throttling` | Tenant-level strategy. Wins over the custom registry. |
 | `applications[].keys[].extKeys[].extKey` | string | yes | hex | The external key clients send. |
 | `….extKeys[].env` | string | yes | uppercase env code | Only valid in that environment (144). |
 | `….extKeys[].expDate` | integer (ms) \| null | | `null` or missing: never expires | |

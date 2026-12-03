@@ -17,12 +17,12 @@ Requests counted in the current window. Node.js: mw/traffic/model/mongo.js.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `l1` | string | yes | Tenant id. |
+| `l1` | string | yes | Strategy name, a NUL character (`\u0000`), tenant id: each strategy counts on its own. Documents written before the strategy was part of `l1` hold the tenant id alone; they are no longer matched, so counts start again once at the upgrade. |
 | `l2` | string | yes | Client IP for a strategy of `type` 1, `_ALL_` otherwise. |
 | `firstReqTime` | date | yes | Window start. |
 | `count` | integer | yes | Requests in the window. |
 
-**Index:** `{l1: 1, l2: 1}`. **Operations:**
+**Index:** `{l1: 1, l2: 1}` (unique where an older version created it; the gateway accepts either). **Operations:**
 - `findOne({l1, l2})`;
 - upsert `$set {firstReqTime, count: 0}` when the window has expired;
 - `$inc {count: 1}`.
@@ -33,7 +33,8 @@ A request refused once its retries are exhausted. It has no index and no TTL.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `l1`, `l2` | string | yes | As above. |
+| `l1` | string | yes | Tenant id (without the strategy). |
+| `l2` | string | yes | As above. |
 | `ts` | date | yes | |
 | `staregy` | string | | Strategy name. Node.js writes the field misspelled; the spec keeps the name as stored. |
 

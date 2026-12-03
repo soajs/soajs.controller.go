@@ -256,12 +256,20 @@
             "10.255.0.1"
           ],
           "throttling": {
-            "other": {
-              "privateAPIStrategy": "none",
-              "apis": [
-                "/throttled"
-              ]
-            }
+            "other": [
+              {
+                "publicAPIStrategy": "none",
+                "apis": [
+                  "/throttled"
+                ]
+              },
+              {
+                "privateAPIStrategy": "none",
+                "apis": [
+                  "/throttled"
+                ]
+              }
+            ]
           }
         },
         "idempotency": {

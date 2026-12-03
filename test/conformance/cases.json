@@ -1097,7 +1097,7 @@
   },
   {
     "name": "throttled",
-    "about": "a private API over its throttling limit: 429 with the rate-limit headers; after the registry dumps, as the Node.js gateway records the throttling model in its registry when it throttles, and before /register, which changes the service",
+    "about": "a private API over its throttling limit: 429 with the rate-limit headers. The service's throttling is a list: the first entry has only a public strategy and is skipped, the second gives the private one. After the registry dumps, as the Node.js gateway records the throttling model in its registry when it throttles, and before /register, which changes the service",
     "method": "GET",
     "path": "/other/v1/throttled",
     "headers": {
