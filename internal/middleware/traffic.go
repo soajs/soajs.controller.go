@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"strconv"
@@ -289,10 +290,24 @@ func NewMongoThrottling(db *drv.Database, logger *zap.Logger) *MongoThrottling {
 	m := &MongoThrottling{db: db, logger: logger}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := db.Collection("throttling_monitor").Indexes().CreateOne(ctx, drv.IndexModel{Keys: bson.D{{Key: "l1", Value: 1}, {Key: "l2", Value: 1}}}); err != nil {
-		logger.Error("Throttling index creation failed: " + err.Error())
-	}
+	_, err := db.Collection("throttling_monitor").Indexes().CreateOne(ctx, drv.IndexModel{Keys: bson.D{{Key: "l1", Value: 1}, {Key: "l2", Value: 1}}})
+	logThrottlingIndex(logger, err)
 	return m
+}
+
+// logThrottlingIndex logs the creation of the {l1: 1, l2: 1} index. IndexOptionsConflict (85) and
+// IndexKeySpecsConflict (86) mean an index on these keys already exists with other options (unique,
+// created by an older version): the counters work with it, so it is no error.
+func logThrottlingIndex(logger *zap.Logger, err error) {
+	if err == nil {
+		return
+	}
+	var se drv.ServerError
+	if errors.As(err, &se) && (se.HasErrorCode(85) || se.HasErrorCode(86)) {
+		logger.Debug("Throttling index already exists: " + err.Error())
+		return
+	}
+	logger.Error("Throttling index creation failed: " + err.Error())
 }
 
 func (m *MongoThrottling) condition(s throttlingStrategy, k trafficKey) bson.M {
