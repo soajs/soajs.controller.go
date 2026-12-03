@@ -28,7 +28,7 @@ Every block is optional.
 |---|---|---|---|---|
 | `traffic.model` | string | yes | `memory` \| `mongo` | Throttling store. |
 | `traffic.ip2ban` | string[] | | exact IPs | Refused with 403 `banned`. |
-| `traffic.throttling.<service>` | object | | | Per-service strategy, overriding the environment's. |
+| `traffic.throttling.<service>` | object or array | | | Per-service strategy, overriding the environment's. An array lists several entries shaped like the object: for a call, the first entry with the call's strategy key and no `apis`, or `apis` that include the API, gives the strategy; with none, the environment's applies. Each strategy counts on its own (see gateway-stores `throttling_monitor`). |
 | `traffic.throttling.<service>.publicAPIStrategy`, `privateAPIStrategy` | string | | strategy name | |
 | `traffic.throttling.<service>.apis` | string[] | | relative API paths | Limits the override to these APIs. |
 | `idempotency.model` | string | yes | `memory` \| `mongo` | Idempotency store. |

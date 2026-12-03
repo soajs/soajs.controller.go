@@ -26,9 +26,44 @@ type throttlingWindow struct {
 // trafficKey is what is throttled: the tenant (l1) and the client IP (l2).
 type trafficKey struct{ l1, l2 string }
 
+// counterL1 is the first level of a counter: the strategy and the tenant, so each strategy counts
+// on its own (mw/traffic/model l1Of). In mongo the {l1, l2} index, unique where an older version
+// created it, stays valid; counters written before the strategy was in l1 are no longer matched.
+func counterL1(s throttlingStrategy, k trafficKey) string {
+	if s.name == "" {
+		return k.l1
+	}
+	return s.name + "\x00" + k.l1
+}
+
+// matchThrottlingEntry returns the first entry of a service's list of strategies that has the
+// strategy key of the call and no apis, or apis that include the api (mw/traffic matchEntry).
+func matchThrottlingEntry(entries []interface{}, strategyKey, api string) map[string]interface{} {
+	for _, e := range entries {
+		entry, ok := e.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if _, has := entry[strategyKey]; !has {
+			continue
+		}
+		apis, ok := entry["apis"].([]interface{})
+		if !ok {
+			return entry
+		}
+		for _, a := range apis {
+			if a == api {
+				return entry
+			}
+		}
+	}
+	return nil
+}
+
 // throttlingStrategy is a strategy of services.config.throttling.
 type throttlingStrategy struct {
-	perIP   bool // type 1: per tenant and IP; otherwise per tenant
+	name    string // its name in services.config.throttling, part of the counter's key
+	perIP   bool   // type 1: per tenant and IP; otherwise per tenant
 	window  int
 	limit   int
 	retries int
@@ -46,7 +81,8 @@ type ThrottlingModel interface {
 // Traffic throttles a key's API as the Node.js traffic middleware does (mw/traffic): the API's
 // strategy (publicAPIStrategy or privateAPIStrategy of services.config.throttling, overridden by
 // the services configuration's gateway.throttling, else the custom registry gateway
-// traffic.throttling, for the service, or only for its listed apis), counted by tenant and, for a
+// traffic.throttling, for the service, or only for its listed apis; a service's value can also be a
+// list of such entries, the first for the call wins), counted per strategy by tenant and, for a
 // strategy of type 1, client IP, in the custom registry traffic.model (memory by default). Over the
 // limit, the request is checked again after delay, up to retries times, then answered 429 with
 // Retry-After, X-RateLimit-Limit and X-RateLimit-Remaining.
@@ -77,16 +113,26 @@ func Traffic(reg registry.Registry, models map[string]ThrottlingModel, logger *z
 				traffic, _ := value["traffic"].(map[string]interface{})
 				override, _ = traffic["throttling"].(map[string]interface{})
 			}
-			if service, ok := override[params.URLInfo.ServiceName].(map[string]interface{}); ok {
+			fromService := false
+			switch service := override[params.URLInfo.ServiceName].(type) {
+			case []interface{}:
+				// several strategies for one service: the first entry for this call wins, else the default
+				if entry := matchThrottlingEntry(service, strategyKey, params.URLInfo.ServicePath); entry != nil {
+					strategyName = entry[strategyKey]
+					fromService = true
+				}
+			case map[string]interface{}:
 				if v, has := service[strategyKey]; has {
 					if apis, ok := service["apis"].([]interface{}); ok {
 						for _, a := range apis {
 							if a == params.URLInfo.ServicePath {
 								strategyName = v
+								fromService = true
 							}
 						}
 					} else {
 						strategyName = v
+						fromService = true
 					}
 				}
 			}
@@ -97,6 +143,11 @@ func Traffic(reg registry.Registry, models map[string]ThrottlingModel, logger *z
 			}
 			config, ok := throttlingConfig[name].(map[string]interface{})
 			if !ok {
+				if fromService {
+					if _, logged := once.LoadOrStore("strategy\x00"+params.URLInfo.ServiceName+"\x00"+name, true); !logged {
+						logger.Error("Throttling: Unknown strategy [" + name + "] for service [" + params.URLInfo.ServiceName + "]. There is no throttling for its calls.")
+					}
+				}
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -117,6 +168,7 @@ func Traffic(reg registry.Registry, models map[string]ThrottlingModel, logger *z
 				return
 			}
 			strategy := throttlingStrategy{
+				name:    name,
 				perIP:   number(config["type"]) == 1,
 				window:  number(config["window"]),
 				limit:   number(config["limit"]),
@@ -172,7 +224,8 @@ func checkThrottling(ctx context.Context, model ThrottlingModel, s throttlingStr
 	}
 }
 
-// MemoryThrottling keeps the counters in memory (model/memory.js): by tenant, and under it by IP.
+// MemoryThrottling keeps the counters in memory (model/memory.js): by strategy and tenant, and under
+// it by IP.
 // Every SOAJS_THROTTLE_CLEANUP_INTERVAL ms (60000) counters older than an hour are dropped, a
 // tenant's with its IPs'.
 type MemoryThrottling struct {
@@ -219,7 +272,7 @@ func (m *MemoryThrottling) tenant(l1 string) *memoryTenant {
 }
 
 func (m *MemoryThrottling) window(s throttlingStrategy, k trafficKey) *throttlingWindow {
-	t := m.tenant(k.l1)
+	t := m.tenant(counterL1(s, k))
 	if !s.perIP {
 		return &t.throttlingWindow
 	}
@@ -278,8 +331,8 @@ func (m *MemoryThrottling) Cleanup() {
 }
 
 // MongoThrottling keeps the counters in the gateway database (model/mongo.js): throttling_monitor
-// {l1, l2, firstReqTime, count}, l2 "_ALL_" for a strategy by tenant; refused requests in
-// throttling_error {staregy, l1, l2, ts}.
+// {l1, l2, firstReqTime, count}, l1 the strategy and the tenant (counterL1), l2 "_ALL_" for a
+// strategy by tenant; refused requests in throttling_error {staregy, l1, l2, ts}, l1 the tenant id.
 type MongoThrottling struct {
 	db     *drv.Database
 	logger *zap.Logger
@@ -315,7 +368,7 @@ func (m *MongoThrottling) condition(s throttlingStrategy, k trafficKey) bson.M {
 	if s.perIP {
 		l2 = k.l2
 	}
-	return bson.M{"l1": k.l1, "l2": l2}
+	return bson.M{"l1": counterL1(s, k), "l2": l2}
 }
 
 // Get reads the counter; without one it is reset, on error a fresh one is used.
