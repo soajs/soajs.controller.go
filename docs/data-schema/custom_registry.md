@@ -62,6 +62,7 @@ Every block is optional.
 | `mcp.ttl`, `errorTtl`, `timeout`, `maxTools` | integer | | 300000, 30000, 10000, 300 | |
 | `mcp.auth.scheme` | string | | `http` \| `https` | Scheme of the addresses the gateway gives out. |
 | `mcp.auth.default`, `byProduct.<product>`, `byHost.<host>` | object | | | Authorization-server endpoints. |
+| `policyCheck` | object | | | **Experimental.** The external policy check (OpenID AuthZEN access evaluation) before the marked APIs: `enabled`, `url`, `secretHeader`, `timeoutMs` (800), `onError` (`deny` \| `allow`), `maxBodyBytes` (1048576), `services.<service>` with `apis` (`"METHOD /route"`), `onError` and `redact`. The gateway reads each field as soajs.controller mw/policyCheck does; the schema checks only that it is an object. The secret comes from `SOAJS_GATEWAY_POLICY_SECRET` or the file in `SOAJS_GATEWAY_POLICY_SECRET_FILE`, never from the registry. |
 | `….authorization_endpoint`, `token_endpoint` | string | yes | | |
 | `….registration_endpoint` | string | | | |
 | `maintenanceMode.on` | boolean | yes | | Answers every request with the status below. |

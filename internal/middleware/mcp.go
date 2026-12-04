@@ -24,6 +24,9 @@ const (
 	mcpMaxResponse = 5 * 1024 * 1024
 	mcpNameMax     = 64
 	mcpIdemArg     = "_idempotencyKey"
+	// the argument a tool call repeats with the approval id it was given, on the tools whose API
+	// the policy check marks (experimental)
+	mcpApprovalArg = "_approvalId"
 
 	rpcParse          = -32700
 	rpcInvalidRequest = -32600
@@ -211,8 +214,8 @@ func (m *MCP) handle(r *http.Request, soajsCtx *SOAJSContext, config *mcpConfig,
 
 // mcpEntryRef is what a tool name calls: the service, its version and the tool.
 type mcpEntryRef struct {
-	service, version string
-	tool             *omap
+	name, service, version string
+	tool                   *omap
 }
 
 // listTools are the tools the caller may use: for each service of the caller's ACL but the
@@ -268,6 +271,16 @@ func (m *MCP) listTools(soajsCtx *SOAJSContext, config *mcpConfig) ([]*omap, map
 					set("description", "Optional UUID v4. Send the same value when retrying this exact call, so it runs once."))
 				inputSchema = inputSchema.copy().set("properties", props)
 			}
+			if mcpTakesApprovalArg(tool) && policyMarks(regData, s, strings.ToUpper(method), route) {
+				props := asOmap(inputSchema.m["properties"])
+				if props == nil {
+					props = newOmap()
+				}
+				props = props.copy()
+				props.set(mcpApprovalArg, newOmap().set("type", "string").
+					set("description", "Optional. When this call waits for approval, repeat it with the approval id it returned."))
+				inputSchema = inputSchema.copy().set("properties", props)
+			}
 			tools = append(tools, newOmap().
 				set("name", name).
 				set("title", description).
@@ -277,7 +290,7 @@ func (m *MCP) listTools(soajsCtx *SOAJSContext, config *mcpConfig) ([]*omap, map
 					set("readOnlyHint", method == "get").
 					set("destructiveHint", method == "delete").
 					set("openWorldHint", false)))
-			index[name] = mcpEntryRef{service: s, version: serviceACL["version"].(string), tool: tool}
+			index[name] = mcpEntryRef{name: name, service: s, version: serviceACL["version"].(string), tool: tool}
 		}
 	}
 	return tools, index
@@ -461,6 +474,63 @@ func mcpTakesIdemArg(tool *omap) bool {
 	return str(tool.m["m"]) != "get" && !asOmap(tool.m["fields"]).has(mcpIdemArg)
 }
 
+// mcpTakesApprovalArg: a tool call can carry an approval id: no field of that name.
+func mcpTakesApprovalArg(tool *omap) bool {
+	return !asOmap(tool.m["fields"]).has(mcpApprovalArg)
+}
+
+// mcpHasCode: a list of codes holds code.
+func mcpHasCode(codes []interface{}, code int) bool {
+	for _, c := range codes {
+		if n, ok := c.(json.Number); ok && numberValue(n) == float64(code) {
+			return true
+		}
+	}
+	return false
+}
+
+// mcpPolicyResult is the tool result of a call the policy check holds for approval (428, 183) or
+// refused (403, 184), nil for any other answer.
+func mcpPolicyResult(resp *mcpResponse) *omap {
+	jm := asOmap(resp.json)
+	if jm == nil {
+		return nil
+	}
+	errs := asOmap(jm.m["errors"])
+	if errs == nil {
+		return nil
+	}
+	codes, ok := errs.m["codes"].([]interface{})
+	if !ok {
+		return nil
+	}
+	if approvalID, isString := jm.m["approvalId"].(string); resp.status == http.StatusPreconditionRequired && mcpHasCode(codes, 183) && isString {
+		var retryAfter interface{}
+		when := " later."
+		if n, isNumber := jm.m["retryAfter"].(json.Number); isNumber {
+			retryAfter = n
+			when = " in " + jsFormatNumber(numberValue(n)) + " s."
+		}
+		return newOmap().
+			set("content", []interface{}{newOmap().set("type", "text").
+				set("text", "Waiting for approval from your admin. Retry this tool call with "+mcpApprovalArg+" "+approvalID+when)}).
+			set("structuredContent", newOmap().set("approvalId", approvalID).set("retryAfter", retryAfter)).
+			set("isError", true)
+	}
+	if resp.status == http.StatusForbidden && mcpHasCode(codes, 184) {
+		reason := "Refused by the policy check."
+		if details, ok := errs.m["details"].([]interface{}); ok && len(details) > 0 {
+			if first := asOmap(details[0]); first != nil && jsTruthy(first.m["message"]) {
+				reason = jsToString(first.m["message"])
+			}
+		}
+		return newOmap().
+			set("content", []interface{}{newOmap().set("type", "text").set("text", "Refused by the policy check: "+reason)}).
+			set("isError", true)
+	}
+	return nil
+}
+
 type mcpCall struct {
 	path, query string
 	body        interface{}
@@ -641,6 +711,22 @@ func (m *MCP) callTool(r *http.Request, soajsCtx *SOAJSContext, config *mcpConfi
 			headers["idempotency-key"] = newUUIDv4()
 		}
 	}
+	if mcpTakesApprovalArg(entry.tool) {
+		// mcpBuildCall sends only the fields of the API, the approval id is never part of the call
+		given, has := asOmap(args).get(mcpApprovalArg)
+		if has && given != nil && given != "" {
+			s, ok := given.(string)
+			if !ok {
+				return failed(mcpApprovalArg + " must be a string.")
+			}
+			headers["approval-id"] = s
+		}
+	}
+	if entry.name != "" {
+		for k, v := range policyLoopbackHeaders(entry.name) {
+			headers[k] = v
+		}
+	}
 	params := soajsCtx.Controller.ServiceParams
 	if headers["access_token"] == "" && params.AccessToken != "" {
 		headers["access_token"] = params.AccessToken
@@ -680,6 +766,9 @@ func (m *MCP) callTool(r *http.Request, soajsCtx *SOAJSContext, config *mcpConfi
 	if err != nil {
 		soajsCtx.Log.Error("MCP: call of [" + entry.service + "@" + entry.version + " " + str(entry.tool.m["m"]) + " " + str(entry.tool.m["v"]) + "] failed: " + err.Error())
 		return failed("The call failed: " + err.Error())
+	}
+	if result := mcpPolicyResult(resp); result != nil {
+		return result
 	}
 	jsonv := resp.json
 	jm := asOmap(jsonv)

@@ -24,6 +24,8 @@ GATEWAY_PORT=24000
 MAINTENANCE_PORT=25000
 DASHBOARD_PORT=26000
 DASHBOARD_MAINTENANCE_PORT=27000
+# the secret of the policy check service of the conform mock (cmd/mockservice)
+POLICY_SECRET="conformance policy secret"
 WORK="$(mktemp -d)"
 GATEWAY_PID=""
 DASHBOARD_PID=""
@@ -95,10 +97,12 @@ start() {
 		: "${NODE_CONTROLLER_DIR:?set NODE_CONTROLLER_DIR to a soajs.controller checkout}"
 		(cd "$NODE_CONTROLLER_DIR" && \
 			SOAJS_ENV=$1 SOAJS_PROFILE="$WORK/profile.js" SOAJS_SRVIP=127.0.0.1 SOAJS_DEPLOY_MANUAL=1 \
+			SOAJS_GATEWAY_POLICY_SECRET="$POLICY_SECRET" \
 			NODE_ENV=production exec node index.js) > "$3" 2>&1 &
 	else
 		[ -x "$WORK/controller" ] || go build -o "$WORK/controller" ./cmd/controller
 		SOAJS_ENV=$1 SOAJS_PROFILE="$WORK/profile.js" SOAJS_SRVIP=127.0.0.1 \
+			SOAJS_GATEWAY_POLICY_SECRET="$POLICY_SECRET" \
 			SOAJS_SERVICE_PORT=$2 SOAJS_MAINTENANCE_PORT_INCREMENT=1000 SOAJS_LOG_LEVEL=error \
 			"$WORK/controller" > "$3" 2>&1 &
 	fi

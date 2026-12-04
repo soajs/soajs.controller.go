@@ -1,0 +1,7 @@
+{
+  "status": 403,
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": "{\"result\":false,\"errors\":{\"codes\":[184],\"details\":[{\"code\":184,\"message\":\"Refused by the policy check.\"}]}}"
+}

@@ -26,6 +26,8 @@ The documents carry identity and routing, never request or response bodies, quer
 | `code` | integer | | The SOAJS error code the gateway answered, if any. |
 | `idempotency` | string | | `replay` when the answer was a recorded `Idempotency-Key` answer. |
 | `cache` | string | | `HIT` when the answer came from the response cache. |
+| `policy` | string | | The policy check of the call (experimental): `allow`, `deny`, `pending` or `error`. |
+| `approvalId` | string | | The approval id of a checked call: the one the check gave a waiting call, else the one the call was repeated with. |
 | `ip` | string | | The client IP. |
 
 No index besides the time-series bucketing; retention is the collection's to set (`expireAfterSeconds`), not the gateway's.

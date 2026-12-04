@@ -1,0 +1,7 @@
+{
+  "status": 503,
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": "{\"result\":false,\"errors\":{\"codes\":[185],\"details\":[{\"code\":185,\"message\":\"The policy check is unavailable.\"}]}}"
+}

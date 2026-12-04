@@ -147,6 +147,18 @@
         "HIT"
       ]
     },
+    "policy": {
+      "enum": [
+        "allow",
+        "deny",
+        "pending",
+        "error"
+      ]
+    },
+    "approvalId": {
+      "type": "string",
+      "minLength": 1
+    },
     "ip": {
       "type": "string",
       "minLength": 1

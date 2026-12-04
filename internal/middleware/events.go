@@ -21,6 +21,8 @@ type EventMarks struct {
 	MCPTool     string
 	Idempotency string
 	Cache       string
+	Policy      string // the policy check: allow, deny, pending or error
+	ApprovalID  string // the approval id of a checked call
 }
 
 // eventsConfig is the custom registry gateway events, when enabled.
@@ -196,6 +198,8 @@ func (ce *CallEvents) event(r *http.Request, soajsCtx *SOAJSContext, ew *eventWr
 		Code:        code,
 		Idempotency: soajsCtx.Marks.Idempotency,
 		Cache:       soajsCtx.Marks.Cache,
+		Policy:      soajsCtx.Marks.Policy,
+		ApprovalID:  soajsCtx.Marks.ApprovalID,
 		IP:          getClientIP(r),
 	}
 	switch {

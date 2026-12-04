@@ -500,6 +500,141 @@
     }
   },
   {
+    "name": "policy_allow",
+    "about": "policy check (experimental): an allowed call goes on to the service with its body",
+    "method": "POST",
+    "path": "/conform/v1/policy/allow",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"a\":1}"
+  },
+  {
+    "name": "policy_question",
+    "about": "policy check: a refused call, 403 184; the check answers with the question it got (requestId masked): subject, action, resource with params, query and the redacted body, context with argsDigest",
+    "method": "POST",
+    "path": "/conform/v1/policy/deny?z=2&a=1&a=0",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"card\":\"4111\",\"n\":1,\"items\":[1,2]}"
+  },
+  {
+    "name": "policy_deny_plain",
+    "about": "policy check: refused without a reason, the default message",
+    "method": "POST",
+    "path": "/conform/v1/policy/plain",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json"
+    },
+    "body": "{}"
+  },
+  {
+    "name": "policy_pending",
+    "about": "policy check: waiting for approval, 428 183 with Retry-After and the approval id",
+    "method": "POST",
+    "path": "/conform/v1/policy/pending",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json"
+    },
+    "body": "{}",
+    "compareHeaders": [
+      "Retry-After"
+    ]
+  },
+  {
+    "name": "policy_pending_retry",
+    "about": "policy check: the call repeated with its approval id goes on",
+    "method": "POST",
+    "path": "/conform/v1/policy/pending",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json",
+      "approval-id": "ap-1"
+    },
+    "body": "{}"
+  },
+  {
+    "name": "policy_check_error",
+    "about": "policy check: the check answers 500, onError deny: 503 185",
+    "method": "POST",
+    "path": "/conform/v1/policy/error",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json"
+    },
+    "body": "{}"
+  },
+  {
+    "name": "policy_check_not_json",
+    "about": "policy check: an answer that is not JSON: 503 185",
+    "method": "POST",
+    "path": "/conform/v1/policy/garbage",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json"
+    },
+    "body": "{}"
+  },
+  {
+    "name": "policy_check_timeout",
+    "about": "policy check: no answer within timeoutMs: 503 185",
+    "method": "POST",
+    "path": "/conform/v1/policy/slow",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json"
+    },
+    "body": "{}"
+  },
+  {
+    "name": "policy_body_too_large",
+    "about": "policy check: a body over maxBodyBytes: 413 186",
+    "method": "POST",
+    "path": "/conform/v1/policy/allow",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"note\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+  },
+  {
+    "name": "policy_path_variant",
+    "about": "policy check: a path variant of a marked API (a trailing slash) is checked; the route is normalized, the path as received",
+    "method": "POST",
+    "path": "/conform/v1/policy/deny/",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json"
+    },
+    "body": "{}"
+  },
+  {
+    "name": "policy_get_marked",
+    "about": "policy check: a listed GET is checked",
+    "method": "GET",
+    "path": "/conform/v1/policy/deny",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID",
+      "Content-Type": "application/json"
+    }
+  },
+  {
     "name": "keyless_redirect",
     "about": "a service version that needs no key: a call without a key is passed on (Node.js 4.3.29)",
     "method": "GET",
@@ -847,6 +982,42 @@
       "Authorization": "Bearer $TOKEN_AGENT_KEY"
     },
     "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"other_get_hello\",\"arguments\":{\"polite\":true,\"lang\":\"en\"}}}",
+    "compareJSON": true
+  },
+  {
+    "name": "mcp_tools_call_policy_pending",
+    "about": "policy check through MCP: a waiting call is a tool error with the approval id",
+    "method": "POST",
+    "path": "/soajs/mcp",
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $TOKEN_AGENT_KEY"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"conform_policyCase\",\"arguments\":{\"case\":\"pending\"}}}",
+    "compareJSON": true
+  },
+  {
+    "name": "mcp_tools_call_policy_retry",
+    "about": "policy check through MCP: repeated with _approvalId, the call goes on; _approvalId is not part of the call",
+    "method": "POST",
+    "path": "/soajs/mcp",
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $TOKEN_AGENT_KEY"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"conform_policyCase\",\"arguments\":{\"case\":\"pending\",\"note\":\"n\",\"_approvalId\":\"ap-1\"}}}",
+    "compareJSON": true
+  },
+  {
+    "name": "mcp_tools_call_policy_deny",
+    "about": "policy check through MCP: a refused call is a tool error; the question carries the tool name and the agent",
+    "method": "POST",
+    "path": "/soajs/mcp",
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $TOKEN_AGENT_KEY"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"conform_policyCase\",\"arguments\":{\"case\":\"deny\",\"note\":\"n\"}}}",
     "compareJSON": true
   },
   {
