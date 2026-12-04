@@ -67,7 +67,7 @@ Some unit tests use a local MongoDB too, in databases named `conformance_*` that
 |---|---|
 | `/<service>[/v<version>]/<path>` | Proxied to the service, after the key, ACL, OAuth and user checks of its version. |
 | `/soajs/acl` | The caller's ACL, finalACL, packages, user and tenant. |
-| `/soajs/proxy?proxyRoute=…[&__env=…]` | Forwards the request to a URL, or to another environment's gateway with the tenant's key for it. |
+| `/soajs/proxy?proxyRoute=…&extKey=…` with `__env` (query or header) | Calls a path on another environment's gateway with that environment's key: `proxyRoute` is a path, `__env` and `extKey` are required (139, 137). |
 | `/soajs/mcp` | MCP (JSON-RPC 2.0): the APIs the caller may use, as tools. On when the custom registry `gateway.mcp.enabled` is true. |
 | `/.well-known/oauth-protected-resource[/soajs/mcp]`, `/.well-known/{oauth-authorization-server,openid-configuration}/soajs/mcp/auth/<id>` | MCP authorization metadata, when `gateway.mcp.auth` is set. |
 

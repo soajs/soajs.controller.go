@@ -46,7 +46,6 @@ Go reads only the latest data schema ([data-schema](data-schema/README.md)). A d
 ## Gateway routes
 
 - **`/soajs/acl`:** the same content as Node.js, with object keys and the finalACL route lists sorted; Node.js keeps the stored order.
-- **`/soajs/proxy`:** an invalid `%` escape in `proxyRoute` answers 139.
 - **`/soajs/mcp`:**
   - a tool call that fails on the network returns Go's error text;
   - an `operationId` that is not a string is not used in the tool name.

@@ -91,7 +91,7 @@ func GotoService(reg registry.Registry, aw awareness.Awareness, mon *Monitor, pr
 						}
 					} else {
 						soajsCtx.Controller.Gotoservice = func(w http.ResponseWriter, r *http.Request) {
-							soajsProxy(w, r, soajsCtx, reg, prov)
+							soajsProxy(w, r, soajsCtx, reg)
 						}
 					}
 					next.ServeHTTP(w, r)

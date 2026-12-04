@@ -174,7 +174,7 @@ func TestGotoService_Resolution(t *testing.T) {
 		{"soajs acl without a key", "/soajs/acl", nil, `"code":132`, 0},
 		{"soajs acl with a key that did not resolve", "/soajs/acl", map[string]string{"key": "any"}, `"code":132`, 0},
 		{"soajs proxy with a bad key", "/soajs/proxy?proxyRoute=%2Fsvc%2Fx", map[string]string{"key": "bad"}, `"code":132`, 0},
-		{"soajs proxy to a relative route", "/soajs/proxy?proxyRoute=%2Fsvc%2Fx", nil, `"code":135`, 0},
+		{"soajs proxy without an environment", "/soajs/proxy?proxyRoute=%2Fsvc%2Fx", nil, `"code":139`, 0},
 		{"soajs proxy without a route", "/soajs/proxy", nil, `"code":139`, 0},
 	}
 	for _, c := range cases {

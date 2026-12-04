@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/soajs/soajs.controller.go/internal/lib"
-	"github.com/soajs/soajs.controller.go/internal/provision"
 	"github.com/soajs/soajs.controller.go/internal/registry"
 	"github.com/soajs/soajs.controller.go/pkg/security"
 	"github.com/soajs/soajs.controller.go/pkg/types"
@@ -184,75 +183,75 @@ func proxyRoute(w http.ResponseWriter, r *http.Request, soajsCtx *SOAJSContext, 
 	return true
 }
 
-// soajsProxy forwards /soajs/proxy (mw/gotoService/proxyRequest.js) to its proxyRoute (else 139):
-//   - the remote environment is the __env query parameter, else header, uppercased;
-//   - the remote key is the extKey query parameter; else, with an environment, the last extKey
-//     for it of the tenant tCode (query parameter, else the key's tenant): no tenant with the code
-//     answers 139, no extKey 137;
-//   - without an environment the route is the URL, with a 30 s timeout; with one, the URL is the
-//     remote registry's protocol://[apiPrefix.]domain:port and the route, with the gateway's
-//     requestTimeout: a registry that does not load answers 207, no gateway entry 131, a remote
-//     registry without protocol, domain and port 208;
-//   - the query is the request's without proxyRoute and __env, with the access_token header
-//     added when the query has none; the headers are the request's with soajs_roaming, the
-//     remote key or none, and no host;
+// validProxyRoute: the decoded proxyRoute is a path on the environment's gateway: it starts with a
+// single "/", and has no backslash and no control character.
+func validProxyRoute(route string) bool {
+	if !strings.HasPrefix(route, "/") || strings.HasPrefix(route, "//") || strings.ContainsRune(route, '\\') {
+		return false
+	}
+	for _, c := range route {
+		if c < 0x20 || c == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// soajsProxy forwards /soajs/proxy (mw/gotoService/proxyRequest.js) to a route of another
+// environment's gateway:
+//   - the environment is the __env query parameter, else header, uppercased; without one 139;
+//   - the route is the decoded proxyRoute, a path (validProxyRoute), else 139;
+//   - the environment's key is the extKey query parameter, else 137;
+//   - the URL is the environment's registry protocol://[apiPrefix.]domain:port and the route, with
+//     the gateway's requestTimeout: a registry that does not load answers 207, no gateway entry
+//     131, a registry without protocol, domain and port 208;
+//   - the query is the request's without proxyRoute, __env and extKey, with the access_token
+//     header added when the query has none; the headers are the request's with soajs_roaming, the
+//     environment's key, and no host;
 //   - a URL that is not http or https, or a failed call, answers 135.
-func soajsProxy(w http.ResponseWriter, r *http.Request, soajsCtx *SOAJSContext, reg registry.Registry, prov provision.Provision) {
+func soajsProxy(w http.ResponseWriter, r *http.Request, soajsCtx *SOAJSContext, reg registry.Registry) {
 	query := parseQueryString(r.URL.RawQuery)
 	remoteENV := r.Header.Get("__env")
 	if v := query.get("__env"); v != "" {
 		remoteENV = v
 	}
-	remoteENV = strings.ToUpper(remoteENV)
-	route, err := decodeURIComponent(query.get("proxyRoute"))
-	if err != nil || route == "" {
+	if remoteENV == "" {
 		WriteCode(w, 139)
 		return
 	}
-	tCode := query.get("tCode")
-	if tCode == "" && soajsCtx.Tenant != nil {
-		tCode = soajsCtx.Tenant.Code
+	remoteENV = strings.ToUpper(remoteENV)
+	route, err := decodeURIComponent(query.get("proxyRoute"))
+	if err != nil || !validProxyRoute(route) {
+		WriteCode(w, 139)
+		return
 	}
 	remoteKey := query.get("extKey")
-	if remoteKey == "" && tCode != "" && remoteENV != "" {
-		extKey, found, err := prov.GetTenantEnvExtKey(tCode, remoteENV)
-		if err != nil || !found {
-			soajsCtx.Log.Error("proxy: no tenant for the code", zap.String("tCode", tCode), zap.Error(err))
-			WriteCode(w, 139)
-			return
-		}
-		if extKey == "" {
-			soajsCtx.Log.Error("No remote key found for tenant: " + tCode + " in environment: " + remoteENV)
-			WriteCode(w, 137)
-			return
-		}
-		remoteKey = extKey
+	if remoteKey == "" {
+		WriteCode(w, 137)
+		return
 	}
 
-	uri, timeout := route, 30*time.Second
-	if remoteENV != "" {
-		remote, err := reg.LoadByEnv(remoteENV, false)
-		if err != nil || remote == nil {
-			soajsCtx.Log.Error("proxy: unable to load the registry", zap.String("env", remoteENV), zap.Error(err))
-			WriteCode(w, 207)
-			return
-		}
-		gw := reg.Get().Services["controller"]
-		if gw == nil {
-			WriteCode(w, 131)
-			return
-		}
-		if remote.Protocol == "" || remote.Domain == "" || remote.Port == 0 {
-			WriteCode(w, 208)
-			return
-		}
-		prefix := ""
-		if remote.APIPrefix != "" {
-			prefix = remote.APIPrefix + "."
-		}
-		uri = remote.Protocol + "://" + prefix + remote.Domain + ":" + strconv.Itoa(remote.Port) + route
-		timeout = time.Duration(gw.RequestTimeout) * time.Second
+	remote, err := reg.LoadByEnv(remoteENV, false)
+	if err != nil || remote == nil {
+		soajsCtx.Log.Error("proxy: unable to load the registry", zap.String("env", remoteENV), zap.Error(err))
+		WriteCode(w, 207)
+		return
 	}
+	gw := reg.Get().Services["controller"]
+	if gw == nil {
+		WriteCode(w, 131)
+		return
+	}
+	if remote.Protocol == "" || remote.Domain == "" || remote.Port == 0 {
+		WriteCode(w, 208)
+		return
+	}
+	prefix := ""
+	if remote.APIPrefix != "" {
+		prefix = remote.APIPrefix + "."
+	}
+	uri := remote.Protocol + "://" + prefix + remote.Domain + ":" + strconv.Itoa(remote.Port) + route
+	timeout := time.Duration(gw.RequestTimeout) * time.Second
 	target, err := lib.ParseAbsoluteURL(uri)
 	if err != nil {
 		soajsCtx.Log.Error("proxy: " + err.Error())
@@ -261,6 +260,7 @@ func soajsProxy(w http.ResponseWriter, r *http.Request, soajsCtx *SOAJSContext, 
 	}
 	query.remove("proxyRoute")
 	query.remove("__env")
+	query.remove("extKey")
 	if query.get("access_token") == "" {
 		if token := r.Header.Get("access_token"); token != "" {
 			query.set("access_token", token)
@@ -292,10 +292,7 @@ func soajsProxy(w http.ResponseWriter, r *http.Request, soajsCtx *SOAJSContext, 
 	out.ContentLength = r.ContentLength
 	out.Header = r.Header.Clone()
 	out.Header["soajs_roaming"] = []string{strings.ToLower(reg.GetEnvironment())}
-	out.Header.Del("key")
-	if remoteKey != "" {
-		out.Header.Set("key", remoteKey)
-	}
+	out.Header.Set("key", remoteKey)
 	resp, err := proxyTransport.RoundTrip(out)
 	if err != nil {
 		soajsCtx.Log.Error("proxy: " + err.Error())

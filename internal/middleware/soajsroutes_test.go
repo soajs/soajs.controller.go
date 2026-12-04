@@ -88,10 +88,12 @@ func soajsProxyEnv(t *testing.T, prov *mockProvision, tenant *types.Tenant) (*pr
 	return e, serve
 }
 
-func TestSoajsProxy_FullURI(t *testing.T) {
+// The console's call: a path in proxyRoute, extKey in the query, __env as a header.
+func TestSoajsProxy_ConsoleCall(t *testing.T) {
 	e, serve := soajsProxyEnv(t, &mockProvision{}, nil)
-	route := "http://127.0.0.1:" + strconv.Itoa(e.port) + "/a/../b%20c?dropped=1"
-	req := httptest.NewRequest("POST", "/soajs/proxy?z=1&proxyRoute="+escapeComponent(route)+"&__env=&x=y", strings.NewReader("body"))
+	e.reg.others = map[string]*types.RegistryData{"remote": {Protocol: "http", Domain: "127.0.0.1", Port: e.port}}
+	req := httptest.NewRequest("POST", "/soajs/proxy?z=1&proxyRoute="+escapeComponent("/a/../b c?dropped=1")+"&extKey=remote-key&x=y", strings.NewReader("body"))
+	req.Header.Set("__env", "remote")
 	req.Header.Set("access_token", "tok")
 	req.Header.Set("key", testExtKey)
 	req.Header.Set("Host", "gateway.example")
@@ -103,7 +105,7 @@ func TestSoajsProxy_FullURI(t *testing.T) {
 	if got.URL.Path != "/b c" || got.URL.RawQuery != "z=1&x=y&access_token=tok" {
 		t.Errorf("called %s ? %s", got.URL.Path, got.URL.RawQuery)
 	}
-	if got.Header.Get("soajs_roaming") != "test" || got.Header.Get("key") != "" || got.Host == "gateway.example" {
+	if got.Header.Get("soajs_roaming") != "test" || got.Header.Get("key") != "remote-key" || got.Host == "gateway.example" {
 		t.Errorf("headers %v host %s", got.Header, got.Host)
 	}
 	if body, _ := e.body.Load().(string); body != "body" {
@@ -112,9 +114,7 @@ func TestSoajsProxy_FullURI(t *testing.T) {
 }
 
 func TestSoajsProxy_Codes(t *testing.T) {
-	prov := &mockProvision{tenantExtKeys: map[string]map[string]string{"TEN": {"REMOTE": "remote-key"}}}
-	tenant := &types.Tenant{Code: "TEN"}
-	e, serve := soajsProxyEnv(t, prov, tenant)
+	e, serve := soajsProxyEnv(t, &mockProvision{}, &types.Tenant{Code: "TEN"})
 	e.reg.others = map[string]*types.RegistryData{
 		"remote": {Protocol: "http", Domain: "127.0.0.1", Port: e.port},
 		"bare":   {},
@@ -132,30 +132,50 @@ func TestSoajsProxy_Codes(t *testing.T) {
 	}
 	cases := []struct{ path, want string }{
 		{"/soajs/proxy", "139"},
-		{"/soajs/proxy?proxyRoute=%25zz", "139"},
-		{"/soajs/proxy?proxyRoute=%2Fsvc%2Fx", "135"},
-		{"/soajs/proxy?proxyRoute=ftp%3A%2F%2Fhost%2Fx", "135"},
-		{"/soajs/proxy?proxyRoute=%2Fx&__env=remote&tCode=OTHER", "139"},
-		{"/soajs/proxy?proxyRoute=%2Fx&__env=bare", "137"},
+		{"/soajs/proxy?proxyRoute=%2Fsvc%2Fx&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=%2Fsvc%2Fx&__env=&extKey=k", "139"},
+		{"/soajs/proxy?__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=%25zz&__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=" + escapeComponent("http://127.0.0.1:4002/x") + "&__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=" + escapeComponent("https://example.org/x") + "&__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=" + escapeComponent("ftp://host/x") + "&__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=" + escapeComponent("//example.org/x") + "&__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=" + escapeComponent("/\\example.org/x") + "&__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=" + escapeComponent(escapeComponent("http://127.0.0.1:4002/x")) + "&__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=%252F%252Fexample.org%252Fx&__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=" + escapeComponent("/x\r\nx-injected: 1") + "&__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=%2Fx%250D%250Ax-injected&__env=remote&extKey=k", "139"},
+		{"/soajs/proxy?proxyRoute=%2Fx&__env=remote", "137"},
+		{"/soajs/proxy?proxyRoute=%2Fx&__env=remote&tCode=TEN", "137"},
 		{"/soajs/proxy?proxyRoute=%2Fx&__env=bare&extKey=k", "208"},
 		{"/soajs/proxy?proxyRoute=%2Fx&__env=nowhere&extKey=k", "207"},
-		{"/soajs/proxy?proxyRoute=%2Fx&__env=remote", "202"},
+		{"/soajs/proxy?proxyRoute=%2Fx&__env=remote&extKey=remote-key", "202"},
 	}
 	for _, c := range cases {
 		if got := code(c.path); got != c.want {
 			t.Errorf("%s: %s, want %s", c.path, got, c.want)
 		}
 	}
-	// the tenant's extKey for the environment is sent
-	if got := e.got(); got.Header.Get("key") != "remote-key" || got.URL.Path != "/x" {
-		t.Errorf("remote call %s key %q", got.URL.Path, got.Header.Get("key"))
+	// the environment's extKey is sent, not in the query
+	if got := e.got(); got.Header.Get("key") != "remote-key" || got.URL.Path != "/x" || got.URL.RawQuery != "" {
+		t.Errorf("remote call %s ? %s key %q", got.URL.Path, got.URL.RawQuery, got.Header.Get("key"))
 	}
 	// the environment from the header; no gateway entry
 	delete(e.reg.data.Services, "controller")
-	req := httptest.NewRequest("GET", "/soajs/proxy?proxyRoute=%2Fx", nil)
+	req := httptest.NewRequest("GET", "/soajs/proxy?proxyRoute=%2Fx&extKey=k", nil)
 	req.Header.Set("__env", "remote")
 	if rec := serve(req); !strings.Contains(rec.Body.String(), `"codes":[131]`) {
 		t.Errorf("no gateway entry: %s", rec.Body.String())
+	}
+}
+
+func TestValidProxyRoute(t *testing.T) {
+	for route, want := range map[string]bool{
+		"/a/b": true, "/": true, "": false, "a/b": false, "//a": false, "/\\a": false, "/a\tb": false, "/a\x7f": false, "http://a/b": false,
+	} {
+		if got := validProxyRoute(route); got != want {
+			t.Errorf("%q: %v", route, got)
+		}
 	}
 }
 
