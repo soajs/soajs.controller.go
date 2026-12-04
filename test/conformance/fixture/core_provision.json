@@ -206,6 +206,95 @@
           }
         }
       }
+    },
+    {
+      "_id": {
+        "$oid": "6a0e000000000000000000e3"
+      },
+      "code": "PROXY",
+      "description": "Conformance environment for /soajs/proxy: its gateway address is the conform mock service",
+      "domain": "127.0.0.1",
+      "sitePrefix": "site",
+      "port": 24100,
+      "protocol": "http",
+      "deployer": {
+        "type": "manual",
+        "selected": "manual",
+        "manual": {
+          "nodes": "127.0.0.1"
+        }
+      },
+      "dbs": {
+        "config": {
+          "prefix": "conformance_"
+        },
+        "databases": {}
+      },
+      "services": {
+        "controller": {
+          "authorization": true,
+          "requestTimeout": 30,
+          "requestTimeoutRenewal": 0
+        },
+        "config": {
+          "awareness": {
+            "autoRegisterService": false,
+            "autoRelaodRegistry": 3600000,
+            "cacheTTL": 3600000,
+            "healthCheckInterval": 5000,
+            "maxLogCount": 5
+          },
+          "cookie": {
+            "secret": "conformance cookie secret"
+          },
+          "cors": {
+            "credentials": true,
+            "enabled": true,
+            "headers": "key,soajsauth,device-id,Content-Type",
+            "maxage": 1728000,
+            "methods": "GET,HEAD,PUT,PATCH,POST,DELETE",
+            "origin": "*"
+          },
+          "key": {
+            "algorithm": "aes256",
+            "password": "conformance fixture key"
+          },
+          "logger": {
+            "gke": false,
+            "level": "error",
+            "src": false
+          },
+          "oauth": {
+            "accessTokenLifetime": 7200,
+            "refreshTokenLifetime": 1209600,
+            "debug": false,
+            "getUserFromToken": false,
+            "grants": [
+              "password",
+              "refresh_token"
+            ]
+          },
+          "ports": {
+            "controller": 24100,
+            "maintenanceInc": 1000,
+            "randomInc": 100
+          },
+          "session": {
+            "cookie": {
+              "httpOnly": true,
+              "maxAge": null,
+              "path": "/",
+              "secure": false
+            },
+            "name": "soajsID",
+            "resave": false,
+            "rolling": false,
+            "saveUninitialized": false,
+            "secret": "conformance session secret",
+            "unset": "keep"
+          }
+        }
+      }
     }
   ],
   "resources": [

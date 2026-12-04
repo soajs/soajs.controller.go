@@ -1,7 +1,7 @@
 {
-  "status": 503,
+  "status": 501,
   "headers": {
     "Content-Type": "application/json"
   },
-  "body": "{\"result\":false,\"errors\":{\"codes\":[135],\"details\":[{\"code\":135,\"message\":\"Error occurred while redirecting your request to the service\"}]}}"
+  "body": "{\"result\":false,\"errors\":{\"codes\":[139],\"details\":[{\"code\":139,\"message\":\"Invalid or no Remote service requested.\"}]}}"
 }

@@ -467,7 +467,7 @@
     "name": "soajs_proxy_bad_key",
     "about": "a key that does not resolve",
     "method": "GET",
-    "path": "/soajs/proxy?proxyRoute=http%3A%2F%2F127.0.0.1%3A24100%2Fpublic%2Fhello",
+    "path": "/soajs/proxy?proxyRoute=%2Fpublic%2Fhello&__env=proxy&extKey=remote-ext-key",
     "headers": {
       "key": "nosuchkey",
       "access_token": "$TOKEN_VALID"
@@ -477,7 +477,7 @@
     "name": "soajs_proxy_no_key",
     "about": "without a key the proxy still needs a token",
     "method": "GET",
-    "path": "/soajs/proxy?proxyRoute=http%3A%2F%2F127.0.0.1%3A24100%2Fpublic%2Fhello",
+    "path": "/soajs/proxy?proxyRoute=%2Fpublic%2Fhello&__env=proxy&extKey=remote-ext-key",
     "headers": {
       "access_token": "$TOKEN_VALID"
     }
@@ -486,16 +486,17 @@
     "name": "soajs_proxy_no_key_no_token",
     "about": "without a key or a token",
     "method": "GET",
-    "path": "/soajs/proxy?proxyRoute=http%3A%2F%2F127.0.0.1%3A24100%2Fpublic%2Fhello"
+    "path": "/soajs/proxy?proxyRoute=%2Fpublic%2Fhello&__env=proxy&extKey=remote-ext-key"
   },
   {
     "name": "soajs_proxy_query",
-    "about": "the query is forwarded without proxyRoute, in its order",
+    "about": "the console's call: proxyRoute a path, extKey in the query, __env as a header; forwarded to the environment's gateway with the query without proxyRoute, __env and extKey, in its order",
     "method": "GET",
-    "path": "/soajs/proxy?b=2&proxyRoute=http%3A%2F%2F127.0.0.1%3A24100%2Fpublic%2Fhello%3Fdropped%3D1&a=x+y&b=3",
+    "path": "/soajs/proxy?b=2&proxyRoute=%2Fpublic%2Fhello%3Fdropped%3D1&extKey=remote-ext-key&a=x+y&b=3",
     "headers": {
       "key": "$KEY_DEFAULT",
-      "access_token": "$TOKEN_VALID"
+      "access_token": "$TOKEN_VALID",
+      "__env": "proxy"
     }
   },
   {
@@ -512,7 +513,7 @@
   },
   {
     "name": "soajs_proxy_no_route",
-    "about": "from integration SoajsProxy MissingProxyRoute",
+    "about": "no proxyRoute: 139",
     "method": "GET",
     "path": "/soajs/proxy",
     "headers": {
@@ -522,7 +523,7 @@
   },
   {
     "name": "soajs_proxy_relative_route",
-    "about": "from integration SoajsProxy ValidProxyRoute",
+    "about": "no __env: 139",
     "method": "GET",
     "path": "/soajs/proxy?proxyRoute=%2Fconform%2Fv1%2Fpublic%2Fhello",
     "headers": {
@@ -532,9 +533,9 @@
   },
   {
     "name": "soajs_proxy_full_uri",
-    "about": "from integration SoajsProxy FullURI",
+    "about": "proxyRoute is a full URL, not a path: 139",
     "method": "GET",
-    "path": "/soajs/proxy?proxyRoute=http%3A%2F%2F127.0.0.1%3A24100%2Fpublic%2Fhello",
+    "path": "/soajs/proxy?proxyRoute=http%3A%2F%2F127.0.0.1%3A24100%2Fpublic%2Fhello&__env=proxy&extKey=remote-ext-key",
     "headers": {
       "key": "$KEY_DEFAULT",
       "access_token": "$TOKEN_VALID"
@@ -542,9 +543,9 @@
   },
   {
     "name": "soajs_proxy_unknown_env",
-    "about": "from integration SoajsProxy InvalidEnv and MissingRegistryEnv",
+    "about": "an environment with no registry: 207",
     "method": "GET",
-    "path": "/soajs/proxy?proxyRoute=%2Fconform%2Fv1%2Fpublic%2Fhello&__env=nosuchenv",
+    "path": "/soajs/proxy?proxyRoute=%2Fconform%2Fv1%2Fpublic%2Fhello&__env=nosuchenv&extKey=remote-ext-key",
     "headers": {
       "key": "$KEY_DEFAULT",
       "access_token": "$TOKEN_VALID"
@@ -552,7 +553,7 @@
   },
   {
     "name": "soajs_proxy_other_env",
-    "about": "from integration SoajsProxy ForbiddenEnv: an environment the key has no extKey for",
+    "about": "no extKey: 137",
     "method": "GET",
     "path": "/soajs/proxy?proxyRoute=%2Fconform%2Fv1%2Fpublic%2Fhello&__env=dashboard",
     "headers": {
@@ -562,7 +563,7 @@
   },
   {
     "name": "soajs_proxy_unknown_tenant",
-    "about": "a tCode that matches no tenant, with an environment: 139 (Node.js 4.3.29)",
+    "about": "tCode is not read: without extKey, 137",
     "method": "GET",
     "path": "/soajs/proxy?proxyRoute=%2Fconform%2Fv1%2Fpublic%2Fhello&__env=stg&tCode=NOSUCHTENANT",
     "headers": {
@@ -572,9 +573,9 @@
   },
   {
     "name": "soajs_proxy_env_without_registry",
-    "about": "from integration SoajsProxy MissingRegistryEnv: the key has an extKey for STG, which has no registry",
+    "about": "an environment whose registry has no protocol, domain and port: 208",
     "method": "GET",
-    "path": "/soajs/proxy?proxyRoute=%2Fconform%2Fv1%2Fpublic%2Fhello&__env=stg",
+    "path": "/soajs/proxy?proxyRoute=%2Fconform%2Fv1%2Fpublic%2Fhello&__env=stg&extKey=remote-ext-key",
     "headers": {
       "key": "$KEY_DEFAULT",
       "access_token": "$TOKEN_VALID"
@@ -582,9 +583,69 @@
   },
   {
     "name": "soajs_proxy_invalid_uri",
-    "about": "from integration SoajsProxy InvalidURI",
+    "about": "proxyRoute is not a path: 139",
     "method": "GET",
-    "path": "/soajs/proxy?proxyRoute=http%3A%2F%2F%3A%3A%3A",
+    "path": "/soajs/proxy?proxyRoute=http%3A%2F%2F%3A%3A%3A&__env=proxy&extKey=remote-ext-key",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID"
+    }
+  },
+  {
+    "name": "soajs_proxy_https_url",
+    "about": "proxyRoute is a full URL, not a path: 139",
+    "method": "GET",
+    "path": "/soajs/proxy?proxyRoute=https%3A%2F%2F127.0.0.1%3A24100%2Fpublic%2Fhello&__env=proxy&extKey=remote-ext-key",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID"
+    }
+  },
+  {
+    "name": "soajs_proxy_scheme_relative",
+    "about": "proxyRoute starts with //: 139",
+    "method": "GET",
+    "path": "/soajs/proxy?proxyRoute=%2F%2F127.0.0.1%3A24100%2Fpublic%2Fhello&__env=proxy&extKey=remote-ext-key",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID"
+    }
+  },
+  {
+    "name": "soajs_proxy_backslash",
+    "about": "proxyRoute has a backslash: 139",
+    "method": "GET",
+    "path": "/soajs/proxy?proxyRoute=%2F%5C127.0.0.1%3A24100%2Fpublic%2Fhello&__env=proxy&extKey=remote-ext-key",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID"
+    }
+  },
+  {
+    "name": "soajs_proxy_encoded_url",
+    "about": "proxyRoute is a full URL once decoded: 139",
+    "method": "GET",
+    "path": "/soajs/proxy?proxyRoute=http%253A%252F%252F127.0.0.1%253A24100%252Fpublic%252Fhello&__env=proxy&extKey=remote-ext-key",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID"
+    }
+  },
+  {
+    "name": "soajs_proxy_crlf",
+    "about": "proxyRoute has a line break once decoded: 139",
+    "method": "GET",
+    "path": "/soajs/proxy?proxyRoute=%2Fpublic%2Fhello%250D%250Ax-extra%3A%201&__env=proxy&extKey=remote-ext-key",
+    "headers": {
+      "key": "$KEY_DEFAULT",
+      "access_token": "$TOKEN_VALID"
+    }
+  },
+  {
+    "name": "soajs_proxy_env_in_query",
+    "about": "__env in the query, a path in proxyRoute: forwarded to the environment's gateway",
+    "method": "GET",
+    "path": "/soajs/proxy?proxyRoute=%2Fpublic%2Fhello&__env=proxy&extKey=remote-ext-key",
     "headers": {
       "key": "$KEY_DEFAULT",
       "access_token": "$TOKEN_VALID"
