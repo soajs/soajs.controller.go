@@ -561,6 +561,9 @@
                   "deviceIdCheck": {}
                 },
                 "additionalProperties": false
+              },
+              "policyCheck": {
+                "type": "object"
               }
             },
             "additionalProperties": false

@@ -417,6 +417,26 @@
             "db": "gateway",
             "collection": "call_events"
           }
+        },
+        "policyCheck": {
+          "enabled": true,
+          "url": "http://127.0.0.1:24100/policy-check",
+          "secretHeader": "x-check-secret",
+          "timeoutMs": 1000,
+          "maxBodyBytes": 256,
+          "services": {
+            "conform": {
+              "apis": [
+                "POST /policy/:case",
+                "GET /policy/:case"
+              ],
+              "redact": {
+                "POST /policy/:case": [
+                  "body.card"
+                ]
+              }
+            }
+          }
         }
       }
     },
@@ -869,6 +889,10 @@
                       "/private/hello": {
                         "access": true,
                         "group": "Hello"
+                      },
+                      "/policy/:case": {
+                        "access": true,
+                        "group": "Policy"
                       }
                     }
                   },
@@ -885,6 +909,10 @@
                       "/private/item": {
                         "access": true,
                         "group": "Item"
+                      },
+                      "/policy/:case": {
+                        "access": true,
+                        "group": "Policy"
                       }
                     }
                   },

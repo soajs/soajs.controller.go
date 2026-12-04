@@ -33,6 +33,8 @@ type Event struct {
 	Code        int       `bson:"code,omitempty" json:"code,omitempty"`
 	Idempotency string    `bson:"idempotency,omitempty" json:"idempotency,omitempty"`
 	Cache       string    `bson:"cache,omitempty" json:"cache,omitempty"`
+	Policy      string    `bson:"policy,omitempty" json:"policy,omitempty"`
+	ApprovalID  string    `bson:"approvalId,omitempty" json:"approvalId,omitempty"`
 	IP          string    `bson:"ip,omitempty" json:"ip,omitempty"`
 }
 

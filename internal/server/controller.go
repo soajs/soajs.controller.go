@@ -177,6 +177,9 @@ func (c *Controller) Setup(r *chi.Mux) error {
 	r.Use(middleware.Urac(c.users, c.provision, c.registry, c.cfg.Environment))
 	r.Use(middleware.MTACL(c.registry))
 	r.Use(middleware.InjectObj(c.registry, c.awareness)) // the soajsinjectobj of key APIs, at the end of mt
+	// experimental: tenant, user and ACL are known here; a refused or waiting call takes no
+	// idempotency lock, no throttling budget and is never cached
+	r.Use(middleware.PolicyCheck(c.registry, c.cfg.Environment, c.logger))
 	r.Use(middleware.Idempotency(c.registry, idempotencyModels, c.logger))
 	r.Use(middleware.Traffic(c.registry, trafficModels, c.logger))
 	r.Use(middleware.Cache(c.registry, cacheModels, c.logger))

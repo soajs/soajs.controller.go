@@ -1,0 +1,7 @@
+{
+  "status": 403,
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": "{\"result\":false,\"errors\":{\"codes\":[184],\"details\":[{\"code\":184,\"message\":\"{\\\"subject\\\":{\\\"type\\\":\\\"user\\\",\\\"id\\\":\\\"6a0e000000000000000000ab\\\",\\\"properties\\\":{\\\"username\\\":\\\"conformance\\\",\\\"tenant\\\":{\\\"id\\\":\\\"6a0e00000000000000000001\\\",\\\"code\\\":\\\"CONF\\\",\\\"main\\\":null}}},\\\"action\\\":{\\\"name\\\":\\\"POST /policy/:case\\\",\\\"properties\\\":{\\\"method\\\":\\\"POST\\\"}},\\\"resource\\\":{\\\"type\\\":\\\"api\\\",\\\"id\\\":\\\"conform/1/policy/:case\\\",\\\"properties\\\":{\\\"service\\\":\\\"conform\\\",\\\"version\\\":\\\"1\\\",\\\"path\\\":\\\"/policy/deny\\\",\\\"params\\\":{\\\"case\\\":\\\"deny\\\"},\\\"query\\\":{\\\"z\\\":\\\"2\\\",\\\"a\\\":\\\"0\\\"},\\\"body\\\":{\\\"card\\\":\\\"[redacted]\\\",\\\"n\\\":1,\\\"items\\\":[1,2]}}},\\\"context\\\":{\\\"requestId\\\":\\\"REQ\\\",\\\"env\\\":\\\"dev\\\",\\\"product\\\":\\\"CONF\\\",\\\"package\\\":\\\"CONF_DEFAULT\\\",\\\"argsDigest\\\":\\\"sha256:e21a2d2d038fbf13b0b5165e65fb11c5a7785eb3d17c1c7147530e7f40ff1e5f\\\",\\\"mcpTool\\\":null,\\\"approvalId\\\":null}}\"}]}}"
+}

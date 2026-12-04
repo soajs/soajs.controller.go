@@ -26,6 +26,7 @@ The gateway is a chain of middlewares on a chi router, in the order of the Node.
 | 17 | Urac | mw/mt urac.js | The logged-in user (146), roaming (170), the user's ACL and config. |
 | 18 | MTACL | mw/mt utils.js serviceCheck, apiCheck | Service and API access (154, 158, 159, 161). |
 | 19 | InjectObj | mw/mt | The `soajsinjectobj` of a key's API (135 when too large). |
+| 19a | PolicyCheck | mw/policyCheck | Experimental. With the custom registry `gateway.policyCheck`: the marked APIs are asked to an external policy decision point (AuthZEN access evaluation) first: 403 (184), 428 waiting for approval (183), 503 when it fails (185), 413 over its body limit (186). |
 | 20 | Idempotency | mw/idempotency | `Idempotency-Key` (180, 181, 182). |
 | 21 | Traffic | mw/traffic | Throttling (429). |
 | 22 | Cache | mw/cache | GET answer cache (`X-Cache`). |

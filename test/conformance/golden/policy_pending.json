@@ -1,0 +1,8 @@
+{
+  "status": 428,
+  "headers": {
+    "Content-Type": "application/json",
+    "Retry-After": "30"
+  },
+  "body": "{\"result\":false,\"errors\":{\"codes\":[183],\"details\":[{\"code\":183,\"message\":\"Waiting for approval.\"}]},\"approvalId\":\"ap-1\",\"retryAfter\":30}"
+}

@@ -1,0 +1,7 @@
+{
+  "status": 200,
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Waiting for approval from your admin. Retry this tool call with _approvalId ap-1 in 30 s.\"}],\"structuredContent\":{\"approvalId\":\"ap-1\",\"retryAfter\":30},\"isError\":true}}"
+}
